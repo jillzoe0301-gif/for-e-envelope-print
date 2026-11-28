@@ -1,6 +1,8 @@
 'use strict';
 (() => {
- const by = id => document.getElementById(id);
+ // Retain references while moving existing form controls into detached layout fragments.
+ const nodes=new Map([...document.querySelectorAll('[id]')].map(n=>[n.id,n]));
+ const by = id => document.getElementById(id)||nodes.get(id);
  const el = (tag, cls, text) => {const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
  const ev = (n,type) => n.dispatchEvent(new Event(type,{bubbles:true}));
  const panel=document.querySelector('main .panel'), preview=document.querySelector('main .preview-wrap');
