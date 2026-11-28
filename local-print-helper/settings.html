@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FOR-e 本機列印助手</title>
+<meta name="fore-token" content="__FORE_TOKEN__">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f7;font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;color:#243b4b;font-size:15px}main{max-width:850px;margin:28px auto;padding:0 18px}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}h1{font-size:25px;margin:0}h2{font-size:17px;margin:0 0 12px}p{line-height:1.6;color:#607382}.tag{background:#dceaf4;color:#244e6b;padding:6px 10px;border-radius:6px;font-size:12px}section{background:white;border:1px solid #dbe4eb;border-radius:11px;padding:20px;margin-bottom:16px;box-shadow:0 5px 20px #16394b0a}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.profile{border:1px solid #d0dde5;background:white;color:#284559;padding:12px;text-align:left;border-radius:8px;cursor:pointer}.profile strong,.profile small{display:block}.profile small{font-size:12px;color:#607382;margin-top:5px}.profile.selected{background:#eaf3f8;border-color:#215875;box-shadow:inset 0 3px #215875}.form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}label{font-weight:700;font-size:13px}select,input{width:100%;padding:10px;border:1px solid #c6d5de;border-radius:7px;background:white;color:#243b4b;font:inherit}button,a.btn{font:inherit;font-weight:700;border:1px solid #c6d5de;border-radius:7px;padding:9px 13px;background:white;color:#215875;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}button.primary,a.primary{background:#215875;color:white;border-color:#215875}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.status{font-size:13px;color:#607382;margin-top:12px;white-space:pre-wrap}.status.error{color:#a63f35}.pair{display:flex;gap:7px}.pair input{font-family:monospace}.note{font-size:12px;color:#617686;line-height:1.7}.notice{background:#edf5fa;border-radius:7px;padding:11px 13px;color:#385b70;font-size:13px;line-height:1.6}@media(max-width:600px){.form,.grid{grid-template-columns:1fr}h1{font-size:21px}.pair{flex-wrap:wrap}}
+</style></head>
+<body><main><header><div><h1>FOR-e 本機列印助手</h1><p>一次設定，此電腦即可直接列印信封。</p></div><span class="tag">運作中 · __FORE_VERSION__</span></header>
+<section><h2>1. 設定信封尺寸與印表機</h2><div id="profiles" class="grid"></div><div id="form" class="form">
+<div class="field full"><label for="printer">印表機</label><select id="printer"><option value="">正在讀取…</option></select></div>
+<div class="field"><label for="paper">印表機紙張</label><select id="paper"><option value="custom">自訂尺寸（依信封實體尺寸）</option></select></div>
+<div class="field"><label for="tray">紙匣／進紙來源</label><select id="tray"><option value="">使用印表機預設</option></select></div>
+</div><div class="actions"><button class="primary" id="save">儲存此尺寸設定</button><button id="refresh">重新讀取印表機</button></div><div id="status" class="status" role="status"></div><p class="note">Windows 會依驅動程式回報的紙張及紙匣列印；macOS 會依 CUPS 印表機佇列設定。自訂紙張及手送紙匣須由印表機支援。第一次請先以空白信封試印。</p></section>
+<section><h2>2. 配對 FOR-e 網頁</h2><p>複製連線碼，打開 FOR-e 信封列印頁的「本機直接列印」並貼上，測試連線後啟用。</p><div class="pair"><input id="token" readonly autocomplete="off" aria-label="本機連線碼" type="password"><button id="reveal">顯示</button><button id="copy">複製</button></div><div class="actions"><a class="btn primary" href="https://for-e-envelope-print.vercel.app/#envelope" target="_blank" rel="noopener noreferrer">開啟 FOR-e 系統</a><button id="rotate">重設連線碼</button></div><p class="notice">維持本機助手啟動視窗開啟。此助手只在本機 127.0.0.1 運作，不會將列印內容上傳至雲端。瀏覽器首次連線時可能詢問本機網路存取權限。</p><div id="pairStatus" class="status"></div></section>
+</main><script>
+'use strict';
+let token=document.querySelector('meta[name=fore-token]').content;
+const $=id=>document.getElementById(id), escape=s=>String(s??'');
+$('token').value=token;
+const sizes={small:'小信封｜246 × 120 mm',medium:'中信封｜237 × 172 mm',large:'大信封｜359 × 248 mm'};
+let config={},active='small',printers=[],defaultPrinter='',busy=false,seq=0;
+async function request(path,data){const options={headers:{'X-Fore-Token':token}};if(data!==undefined){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(data)}const r=await fetch(path,options),j=await r.json();if(!r.ok)throw Error(j.error||'作業失敗');return j}
+function status(msg,error=false){$('status').textContent=msg;$('status').classList.toggle('error',error)}
+function fill(select,options,value){select.replaceChildren();for(const item of options){const o=new Option(item.name,item.value);select.add(o)}if([...select.options].some(o=>o.value===value))select.value=value}
+function renderProfiles(){
+ const p=$('profiles');p.replaceChildren();for(const [k,n] of Object.entries(sizes)){const b=document.createElement('button');b.type='button';b.className='profile'+(active===k?' selected':'');const strong=document.createElement('strong');strong.textContent=n;const small=document.createElement('small');small.textContent=config[k]?'已設定 · '+config[k].printer:'尚未設定';b.append(strong,small);b.onclick=()=>{active=k;renderProfiles();loadFields()};p.append(b)}
+}
+async function loadPrinters(){const r=await request('/local/printers');printers=r.printers||[];defaultPrinter=r.default||'';if(r.unsupported){status('此電腦環境不支援實體列印，可檢查本機配對。',true)}await loadFields()}
+async function loadFields(){
+ const p=config[active]||{};fill($('printer'),[{name:'選擇已安裝的印表機',value:''},...printers.map(x=>({name:x,value:x}))],p.printer||defaultPrinter);await loadCaps(p);
+}
+async function loadCaps(saved={}){
+ const n=++seq;let printer=$('printer').value;busy=true;$('save').disabled=true;status(printer?'正在讀取印表機的紙張與紙匣…':'請先安裝並選擇印表機。');
+ try{
+  if(!printer){fill($('paper'),[{name:'自訂尺寸（依信封）',value:'custom'}],'custom');fill($('tray'),[{name:'印表機預設',value:''}],'');return}
+  const c=await request('/local/capabilities?printer='+encodeURIComponent(printer));if(n!==seq)return;
+  const papers=[{name:'自訂尺寸（精確依信封）',value:'custom'},...(c.papers||[]).map(x=>({name:x.name+(x.width?' · '+x.width+' × '+x.height+' mm':''),value:x.value}))];
+  fill($('paper'),papers,saved.paper||'custom');fill($('tray'),[{name:'使用印表機預設',value:''},...(c.trays||[])],saved.tray||'');
+  status('選擇紙張、紙匣後儲存。');$('save').disabled=false;
+ }catch(e){if(n===seq)status(e.message,true)}finally{if(n===seq)busy=false}
+}
+$('printer').onchange=()=>loadCaps();
+$('save').onclick=async()=>{if(busy||!$('printer').value)return;const selected=active,profile={printer:$('printer').value,paper:$('paper').value,tray:$('tray').value};$('save').disabled=true;try{await request('/local/config',{size:selected,profile});config[selected]=profile;renderProfiles();status('已儲存 '+sizes[selected]+'。')}catch(e){status(e.message,true)}finally{$('save').disabled=false}};
+$('refresh').onclick=()=>loadPrinters().catch(e=>status(e.message,true));
+$('reveal').onclick=()=>{$('token').type=$('token').type==='password'?'text':'password';$('reveal').textContent=$('token').type==='password'?'顯示':'隱藏'};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(token);$('pairStatus').textContent='已複製連線碼。'}catch{$('token').type='text';$('token').select();$('pairStatus').textContent='請複製已選取的連線碼。'}};
+$('rotate').onclick=async()=>{if(!confirm('重設後，原本網頁的連線碼會立即失效。確定重設？'))return;try{let r=await request('/local/rotate',{confirm:true});token=r.token;$('token').value=token;$('pairStatus').textContent='已重設，請重新配對。'}catch(e){$('pairStatus').textContent=e.message}};
+request('/local/config').then(r=>{config=r.profiles||{};renderProfiles();return loadPrinters()}).catch(e=>status(e.message,true));
+</script></body></html>

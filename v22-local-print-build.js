@@ -1,0 +1,10 @@
+const fs=require('fs');
+const path=require('path');
+const target=path.join(__dirname,'dist','for-e-envelope-print-system.html');
+let html=fs.readFileSync(target,'utf8');
+if(!html.includes('envelope-quick-v21.js'))throw new Error('Quick-print interface is required');
+html=html.replace('</head>','<link rel="stylesheet" href="/envelope-local-print.css?v=2.2.0">\n</head>');
+html=html.replace('</body>','<script defer src="/envelope-local-print.js?v=2.2.0"></script>\n</body>');
+fs.writeFileSync(target,html);
+if(!fs.existsSync(path.join(__dirname,'dist','downloads','FOR-e_Local_Print_Helper_v1.zip')))throw new Error('Local print helper download is missing');
+console.log('FOR-e local printer connection built; original browser printing preserved.');
