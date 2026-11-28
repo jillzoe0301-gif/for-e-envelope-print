@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
+let source=fs.readFileSync('public/workspace-v2.js','utf8');
+source=source.slice(0,source.indexOf("document.addEventListener('input'"))+'globalThis.exports={defaults,labelConfig,labelPreview,labelEditor,dayResult,receiptPreview,archivePreview,recordTitle,home,modules,escape};})();';
+const c={localStorage:{getItem(){return null}}};vm.createContext(c);vm.runInContext(source,c);const e=c.exports;
+let d=e.defaults('workerLabel');d.batch=Array.from({length:16},(_,i)=>'1151001 | 測試公司 | 測試姓名'+i).join('\n');
+let l=e.labelConfig(d,'workerLabel');a.equal(l.per,16);a.equal(l.w,105);a.equal(l.h,36.99);a.equal(l.pt,16);a.equal((e.labelPreview(d,'workerLabel').match(/class="label-page/g)||[]).length,1);
+d.startSlot=2;a.equal((e.labelPreview(d,'workerLabel').match(/class="label-page/g)||[]).length,2);a.match(e.labelPreview(d,'workerLabel'),/blank-label/);
+d=e.defaults('customerLabel');d.batch='公司 | 業務 | 115.10.01~118.09.30 | 仲介';a.equal(e.labelConfig(d,'customerLabel').per,10);a.match(e.labelPreview(d,'customerLabel'),/合約起訖日：115.10.01~118.09.30/);d.template='short';d.batch='公司一\n公司二';a.doesNotMatch(e.labelPreview(d,'customerLabel'),/合約起訖日：/);a.match(e.labelPreview(d,'customerLabel'),/公司二/);
+d=e.defaults('employerLabel');d.template='custom';d.width=0;a.equal(e.labelConfig(d,'employerLabel'),null);
+d=e.defaults('days');d.start='2024-02-28';d.end='2024-03-01';d.offset=2;a.match(e.dayResult(d),/3 天/);a.match(e.dayResult(d),/2024\/03\/01/);d.include='no';a.match(e.dayResult(d),/2 天/);d.end='2024-02-27';a.match(e.dayResult(d),/截止日不可早於/);d.start='2024-06-01';d.end='2024-06-02';d.include='yes';a.match(e.dayResult(d),/0 天/);
+d=e.defaults('receipt');d.items='文件 A\n文件 B';d.company='<script>';a.match(e.receiptPreview(d,'receipt'),/&lt;script&gt;/);a.match(e.receiptPreview(d,'receipt'),/文件 B/);a.match(e.archivePreview({...e.defaults('archive'),boxNo:'TEST-01'}),/TEST-01/);
+a.equal(Object.keys(e.modules).length,13);a.equal((e.home().match(/class="tool-card"/g)||[]).length,12);console.log('PASS: 18+ module data/geometry/date/escaping assertions');
